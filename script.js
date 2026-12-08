@@ -1,9 +1,12 @@
 (() => {
   const bar = document.getElementById('tabs'), ind = document.getElementById('ind');
+  if (!bar || !ind) return;
   const tabs = [...bar.querySelectorAll(':scope > .tab')];
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let active = tabs[0], drag = false, pid = null, sx = 0, moved = false, lock = 0;
-  let cache = null, moveRaf = 0, lastClientX = 0;
+  let cache = null, lastClientX = 0;
+  // Jarak dalam antara tepi bar dan gelembung (diambil dari CSS --p)
+  const P = () => parseFloat(getComputedStyle(bar).getPropertyValue('--p')) || 4;
 
   // Salinan tab berwarna aksen, dipotong oleh indikator kaca
   const row = document.createElement('div');
@@ -12,16 +15,17 @@
   ind.append(row);
 
   function put(tab, x, snap, cached) {
+    const p = cached ? cached.p : P();
     const w = cached ? cached.w : tab.offsetWidth;
     const tw = cached ? cached.tw : bar.clientWidth;
-    if (x == null) x = (cached ? cached.left : tab.offsetLeft) - 2;
+    if (x == null) x = (cached ? cached.left : tab.offsetLeft) - p;
     const on = bar.classList.contains('press');
     tabs.forEach(t => t.classList.toggle('under', on && t === tab));
     if (snap) ind.style.transition = row.style.transition = 'none';
     ind.style.setProperty('--x', x + 'px');
     ind.style.setProperty('--w', w + 'px');
     ind.style.setProperty('--tw', tw + 'px');
-    ind.style.setProperty('--cx', (x + 2 + w / 2) + 'px');
+    ind.style.setProperty('--cx', (x + p + w / 2) + 'px');
     if (snap) { void ind.offsetWidth; ind.style.transition = row.style.transition = ''; }
   }
   function set(t) {
@@ -30,16 +34,25 @@
     t.setAttribute('aria-current', 'true');
     put(t);
   }
-  function go(t) { // tab yang sama diketuk lagi = kembali ke awal section
-    lock = performance.now() + 1100;
+  // Scroll spy dikunci selama smooth scroll berjalan agar gelembung tidak melompat-lompat
+  let unlockTimer = 0;
+  function go(t) {
     set(t);
-    document.getElementById(t.dataset.s).scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' });
+    const target = t.dataset.s && document.getElementById(t.dataset.s);
+    if (!target) return;
+    lock = Infinity;
+    clearTimeout(unlockTimer);
+    unlockTimer = setTimeout(() => { lock = 0; }, 1600);
+    target.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth' });
   }
+  if ('onscrollend' in window) addEventListener('scrollend', () => { if (lock) { clearTimeout(unlockTimer); lock = 0; } });
+
   function measure() {
     const br = bar.getBoundingClientRect();
     return {
-      barLeft: br.left,
+      barLeft: br.left + bar.clientLeft,
       tw: bar.clientWidth,
+      p: P(),
       items: tabs.map(t => {
         const r = t.getBoundingClientRect();
         return { el: t, cx: r.left + r.width / 2, w: t.offsetWidth, left: t.offsetLeft };
@@ -61,7 +74,24 @@
   bar.addEventListener('contextmenu', e => e.preventDefault());
   bar.addEventListener('dragstart', e => e.preventDefault());
 
-  // Sentuh: gelembung kaca langsung pindah ke tab yang disentuh, pilihan dipastikan saat jari diangkat
+  // Geser: gelembung meluncur halus mengikuti jari (pegas teredam per frame), bukan melompat mentah
+  // Geser: gelembung meluncur halus mengikuti jari (pegas teredam per frame), bukan melompat mentah
+  let follow = 0, curX = 0, lastT = 0;
+  function targetX() {
+    const hit = near(lastClientX);
+    const max = cache.tw - 2 * cache.p - hit.w;
+    return { hit, x: Math.max(0, Math.min(max, lastClientX - cache.barLeft - cache.p - hit.w / 2)) };
+  }
+  function followTick(now) {
+    if (!drag || !cache) { follow = 0; return; }
+    const dt = Math.min(48, now - (lastT || now)); lastT = now;
+    const { hit, x } = targetX();
+    curX += (x - curX) * (1 - Math.exp(-dt / 55));
+    if (Math.abs(x - curX) < 0.1) curX = x;
+    put(hit.el, curX, false, { w: hit.w, left: hit.left, tw: cache.tw, p: cache.p });
+    follow = requestAnimationFrame(followTick);
+  }
+
   bar.addEventListener('pointerdown', e => {
     if (drag || (e.pointerType === 'mouse' && e.button)) return;
     drag = true; pid = e.pointerId; sx = lastClientX = e.clientX; moved = false;
@@ -69,27 +99,25 @@
     try { bar.setPointerCapture(pid); } catch (_) {}
     bar.classList.add('press');
     const hit = near(e.clientX);
-    put(hit.el, null, false, { w: hit.w, left: hit.left, tw: cache.tw });
+    put(hit.el, null, false, { w: hit.w, left: hit.left, tw: cache.tw, p: cache.p });
   });
   bar.addEventListener('pointermove', e => {
     if (!drag || e.pointerId !== pid) return;
     lastClientX = e.clientX;
     if (!moved && Math.abs(e.clientX - sx) < 4) return;
-    moved = true;
-    if (!bar.classList.contains('drag')) bar.classList.add('drag');
-    if (moveRaf) return;
-    moveRaf = requestAnimationFrame(() => {
-      moveRaf = 0;
-      if (!drag || !cache) return;
-      const hit = near(lastClientX);
-      const x = Math.max(0, Math.min(cache.tw - 4 - hit.w, lastClientX - cache.barLeft - 2 - hit.w / 2));
-      put(hit.el, x, false, { w: hit.w, left: hit.left, tw: cache.tw });
-    });
+    if (!moved) {
+      moved = true;
+      // Mulai dari posisi gelembung saat ini agar tidak ada lompatan di awal geser
+      curX = parseFloat(ind.style.getPropertyValue('--x')) || 0;
+      lastT = 0;
+      bar.classList.add('drag');
+    }
+    if (!follow) follow = requestAnimationFrame(followTick);
   });
   function end(e) {
     if (!drag) return;
     drag = false;
-    if (moveRaf) { cancelAnimationFrame(moveRaf); moveRaf = 0; }
+    if (follow) { cancelAnimationFrame(follow); follow = 0; }
     bar.classList.remove('press', 'drag');
     const target = e ? near(e.clientX).el : null;
     cache = null;
@@ -106,15 +134,18 @@
   new ResizeObserver(snap).observe(bar);
 
   // Scroll spy
-  const io = new IntersectionObserver(es => {
-    if (drag || performance.now() < lock) return;
-    es.forEach(e => {
-      if (!e.isIntersecting) return;
-      const t = tabs.find(x => x.dataset.s === e.target.id);
-      if (t && t !== active) set(t);
-    });
-  }, { rootMargin: '-45% 0px -45% 0px' });
-  document.querySelectorAll('main section[id]').forEach(s => io.observe(s));
+  const sections = document.querySelectorAll('section[id]');
+  if (sections.length) {
+    const io = new IntersectionObserver(es => {
+      if (drag || performance.now() < lock) return;
+      es.forEach(e => {
+        if (!e.isIntersecting) return;
+        const t = tabs.find(x => x.dataset.s === e.target.id);
+        if (t && t !== active) set(t);
+      });
+    }, { rootMargin: '-45% 0px -45% 0px' });
+    sections.forEach(s => io.observe(s));
+  }
 
   // Pembiasan tepi ala iOS (Chromium saja): peta displacement per elemen, plus dispersi warna di gelembung
   if (/Chrome\//.test(navigator.userAgent)) {
@@ -124,7 +155,7 @@
     svg.style.position = 'absolute'; document.body.append(svg);
     const mk = (n, a) => { const o = document.createElementNS(NS, n); Object.entries(a).forEach(([k, v]) => o.setAttribute(k, v)); return o; };
     const CH = { r: '1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0', g: '0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 1 0', b: '0 0 0 0 0 0 0 0 0 0 0 0 1 0 0 0 0 0 1 0' };
-    function lens(el, id, bez, max, chroma, fx) {
+    function lens(el, id, bez, max, chroma, fx, padX = 0, padY = 0) {
       const f = mk('filter', { id, x: 0, y: 0, width: 1, height: 1, 'color-interpolation-filters': 'sRGB' });
       const im = mk('feImage', { result: 'm', x: 0, y: 0, preserveAspectRatio: 'none' });
       const dm = (s, res) => mk('feDisplacementMap', { in: 'SourceGraphic', in2: 'm', scale: s, xChannelSelector: 'R', yChannelSelector: 'G', result: res });
@@ -135,9 +166,9 @@
       } else f.append(dm(max * 2));
       svg.append(f);
       const c = document.createElement('canvas'), g = c.getContext('2d');
-      let lastKey = '', timer = 0;
-      const build = () => {
-        const w = Math.round(el.offsetWidth), h = Math.round(el.offsetHeight);
+      let lastKey = '';
+      const build = (bw, bh) => {
+        const w = Math.round(bw || el.offsetWidth), h = Math.round(bh || el.offsetHeight);
         if (!w || !h) return;
         const key = w + 'x' + h;
         if (key === lastKey) return;
@@ -156,21 +187,23 @@
           }
         }
         g.putImageData(img, 0, 0);
-        im.setAttribute('width', w); im.setAttribute('height', h); im.setAttribute('href', c.toDataURL());
+        im.setAttribute('href', c.toDataURL());
         if (fx) el.style.backdropFilter = 'url(#' + id + ') ' + fx;
       };
-      // Update ukuran feImage tiap frame (ringan, tanpa potong kotak), rebuild kanvas hanya setelah ukuran berhenti berubah
+      // Bangun sekali untuk ukuran target (untuk #lgI langsung ukuran saat ditekan agar tidak melompat/berubah mendadak)
+      let timer = 0;
       new ResizeObserver(() => {
         const w = Math.round(el.offsetWidth), h = Math.round(el.offsetHeight);
         if (!w || !h) return;
         im.setAttribute('width', w); im.setAttribute('height', h);
-        if (!lastKey) { build(); return; }
+        if (!lastKey) { build(w + padX, h + padY); return; }
+        if (padX || padY) return;
         clearTimeout(timer);
-        timer = setTimeout(build, 80);
+        timer = setTimeout(() => build(w, h), 80);
       }).observe(el);
     }
     lens(document.querySelector('.bgl'), 'lgB', 16, 14, false, 'blur(14px) saturate(180%) brightness(1.08)');
-    lens(ind, 'lgI', 16, 9, true, null);
+    lens(ind, 'lgI', 16, 9, true, null, 36, 30);
     document.querySelectorAll('.glass:not(.tabs)').forEach((el, n) => lens(el, 'lg' + n, 16, 14, false, 'blur(8px) saturate(170%) brightness(1.08)'));
 
     // Bulan sabit RGB+ tipis ala iOS 26: seimbang (merah, emas, hijau, cyan, ungu) dan sangat tipis agar efek liquid transparan dominan.
@@ -200,20 +233,21 @@
     }
     const sd = (px, py, x0, y0, w, h) => { const r = Math.min(w, h) / 2, vx = px - Math.max(x0 + r, Math.min(x0 + w - r, px)), vy = py - Math.max(y0 + r, Math.min(y0 + h - r, py)); return Math.hypot(vx, vy) - r; };
     const rimCanvas = document.createElement('canvas'), rimCtx = rimCanvas.getContext('2d');
-    let last = '', rimRaf = 0, until = 0, lastBuild = 0;
+    let last = '', rimRaf = 0, until = 0, lastBuild = 0, lastW = 0, lastH = 0;
     function rimBuild(now) {
-      if (now - lastBuild < 48) return;
       const w = ind.offsetWidth, h = ind.offsetHeight;
       if (!w || !h) return;
+      const resizing = Math.abs(w - lastW) > 0.5 || Math.abs(h - lastH) > 0.5;
+      // Saat gelembung sedang membesar/mengecil, update tiap frame agar RGB tidak loncat; saat geser biasa tetap di-throttle
+      if (!resizing && now - lastBuild < 40) return;
       const A = ind.getBoundingClientRect(), B = bar.getBoundingClientRect(), k = A.width / w || 1;
       const bx = (B.left - A.left) / k, by = (B.top - A.top) / k, bw = B.width / k, bh = B.height / k;
-      // Saat gelembung di tengah bar (tidak menyentuh ujung kiri/kanan), bentuk sabit tidak berubah → skip rebuild!
       const br = bh / 2;
-      const effBx = bx < -br && bx + bw > w + br ? -999 : Math.round(bx / 3) * 3;
-      const key = [Math.round(w / 2), Math.round(h / 2), effBx, Math.round(by / 2), Math.round(bw / 2), Math.round(bh / 2)].join();
+      const effBx = bx < -br && bx + bw > w + br ? -999 : Math.round(bx / (resizing ? 1 : 2));
+      const key = [Math.round(w), Math.round(h), effBx, Math.round(by), Math.round(bw), Math.round(bh)].join();
       if (key === last) return;
-      last = key; lastBuild = now;
-      const scale = 0.75;
+      last = key; lastW = w; lastH = h; lastBuild = now;
+      const scale = 0.7;
       const cw = Math.max(1, Math.round(w * scale)), ch = Math.max(1, Math.round(h * scale));
       rimCanvas.width = cw; rimCanvas.height = ch;
       const img = rimCtx.createImageData(cw, ch), data = img.data;
@@ -236,7 +270,14 @@
     }
     const tick = now => { rimBuild(now); rimRaf = (bar.classList.contains('press') || now < until) ? requestAnimationFrame(tick) : 0; };
     new MutationObserver(() => {
-      if (!bar.classList.contains('press')) until = performance.now() + 350;
+      if (bar.classList.contains('press')) {
+        // Reset rim lama agar tidak berkedip sabit dari tab sebelumnya saat awal ditekan
+        last = '';
+        ind.style.setProperty('--rim', 'none');
+        rimBuild(performance.now());
+      } else {
+        until = performance.now() + 400;
+      }
       if (!rimRaf) rimRaf = requestAnimationFrame(tick);
     }).observe(bar, { attributes: true, attributeFilter: ['class'] });
   }

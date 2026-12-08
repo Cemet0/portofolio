@@ -727,49 +727,41 @@ h2 {
 .glass{position:relative;background:rgba(28,28,30,.62);-webkit-backdrop-filter:blur(8px) saturate(150%) brightness(1.06);backdrop-filter:blur(8px) saturate(150%) brightness(1.06);box-shadow:inset 0 0 14px rgba(255,255,255,.07),0 12px 32px -6px rgba(0,0,0,.65),0 2px 8px rgba(0,0,0,.35);transition:background .3s,box-shadow .3s}
 .glass::before{content:"";position:absolute;inset:0;border-radius:inherit;padding:1.25px;pointer-events:none;background:linear-gradient(135deg,rgba(255,255,255,.55),rgba(255,255,255,.12) 28%,rgba(255,255,255,.08) 62%,rgba(255,255,255,.38));-webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);mask-composite:exclude}
 .glass::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:radial-gradient(120% 90% at 18% 0%,rgba(255,255,255,.14),transparent 55%)}
-.glass.dk{background:rgba(28,28,30,.62);color:#fff;box-shadow:inset 0 0 14px rgba(255,255,255,.07),0 12px 32px -6px rgba(0,0,0,.65),0 2px 8px rgba(0,0,0,.35)}
-.glass.dk::after{opacity:.55}
 .pill{display:inline-flex;align-items:center;height:52px;padding:0 1.5rem;border-radius:99px;text-decoration:none;font-weight:600;transition:transform .45s var(--spring)}
 .pill>*{position:relative;z-index:1}
 .pill:hover{transform:scale(1.04)}.pill:active{transform:scale(1.08)}
 .pill:active::before{padding:2.5px;background:conic-gradient(from 210deg,#ff4d6d,#8b5cff,#22d3ee,#34e39a,#ffd23f,#ff4d6d)}
-@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.glass{background:rgba(28,28,30,.94)}.glass.dk{background:#1c1c1e}}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.glass{background:rgba(28,28,30,.94)}}
 
-/* FabBar: 62px, kapsul + tombol aksi bulat, jarak 8px, padding 21px */
+/* FabBar: kapsul 62px, jarak dalam 4px, gelembung kaca meluncur halus */
 .fab{position:fixed;z-index:50;left:50%;bottom:calc(21px + env(safe-area-inset-bottom,0px));width:min(calc(100% - 42px),400px);height:62px;transform:translateX(-50%);display:flex;gap:8px}
-.tabs{isolation:isolate;flex:1;display:flex;padding:2px;border-radius:99px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;transition:transform .5s var(--spring),background .3s,box-shadow .3s}
-.tabs.press{transform:scale(1.02)}
-.tab{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font:600 10px/1.2 'Instrument Sans',sans-serif;color:rgba(255,255,255,.58);text-decoration:none;-webkit-touch-callout:none;-webkit-user-drag:none}
+.tabs{--p:4px;--g:0px;--gy:0px;--bar-spring:cubic-bezier(.32,1.18,.44,1);--bar-ease:cubic-bezier(.22,1,.36,1);isolation:isolate;flex:1;display:flex;padding:var(--p);border-radius:99px;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent;transition:transform .45s var(--bar-spring),background .3s,box-shadow .3s}
+.tabs.press{--g:18px;--gy:15px;transform:scale(1.015)}
+.tab{position:relative;flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:99px;font:600 10px/1 'Instrument Sans',sans-serif;letter-spacing:.01em;color:rgba(255,255,255,.55);text-decoration:none;-webkit-touch-callout:none;-webkit-user-drag:none;transition:color .25s var(--bar-ease),opacity .12s linear}
 .tab svg{width:20px;height:20px;fill:currentColor;pointer-events:none}.tab span{pointer-events:none}
-/* Gelembung lensa: idle = pil abu transparan; ditekan = melebar dan keluar dari bar, isi membesar, ada cincin RGB+ tipis */
-.tabs{--g:0px;--gy:0px}
-.tabs.press{--g:16px;--gy:13px}
-.ind{position:absolute;z-index:1;top:calc(2px - var(--gy));bottom:calc(2px - var(--gy));left:calc(2px - var(--g));width:calc(var(--w,25%) + 2*var(--g));translate:var(--x,0px) 0;will-change:translate;border-radius:99px;overflow:hidden;pointer-events:none;background:rgba(255,255,255,.15);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2),0 2px 8px rgba(0,0,0,.25);transition:translate .5s var(--spring),width .5s var(--spring),left .5s var(--spring),top .5s var(--spring),bottom .5s var(--spring),background .3s,box-shadow .3s}
-.tabs.press .ind{background:rgba(255,255,255,.10);-webkit-backdrop-filter:blur(.5px) saturate(150%) brightness(1.16);backdrop-filter:blur(.5px) saturate(150%) brightness(1.16);box-shadow:inset 0 0 0 1px rgba(255,255,255,.48),inset 0 0 14px rgba(255,255,255,.16),0 14px 30px rgba(0,0,0,.45)}
-.lens .tabs.press .ind{backdrop-filter:url(#lgI) blur(.5px) saturate(150%) brightness(1.16)}
-/* Dispersi warna RGB+ tipis atas & bawah (seimbang, tidak dominan biru) */
-.ind::before{content:"";position:absolute;z-index:2;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .3s;
+.tab:focus-visible{outline:2px solid rgba(255,255,255,.7);outline-offset:-2px}
+@media (hover:hover){.tabs:not(.press) .tab:hover{color:rgba(255,255,255,.82)}}
+/* Gelembung lensa: idle = pil abu transparan; ditekan = membesar sedikit keluar dari bar dengan cincin RGB+ tipis */
+.ind{position:absolute;z-index:1;top:calc(var(--p) - var(--gy));bottom:calc(var(--p) - var(--gy));left:calc(var(--p) - var(--g));width:calc(var(--w,25%) + 2*var(--g));translate:var(--x,0px) 0;will-change:translate;border-radius:99px;overflow:hidden;pointer-events:none;background:rgba(255,255,255,.14);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16),inset 0 1px 0 rgba(255,255,255,.12),0 2px 8px rgba(0,0,0,.22);transition:translate .5s var(--bar-spring),width .45s var(--bar-spring),left .4s var(--bar-spring),top .4s var(--bar-spring),bottom .4s var(--bar-spring),background .3s var(--bar-ease),box-shadow .3s var(--bar-ease)}
+.tabs.press .ind{background:rgba(255,255,255,.08);-webkit-backdrop-filter:blur(.5px) saturate(150%) brightness(1.14);backdrop-filter:blur(.5px) saturate(150%) brightness(1.14);box-shadow:inset 0 0 0 1px rgba(255,255,255,.42),inset 0 0 14px rgba(255,255,255,.14),0 12px 28px rgba(0,0,0,.42)}
+.lens .tabs.press .ind{backdrop-filter:url(#lgI) blur(.5px) saturate(150%) brightness(1.14)}
+/* Dispersi warna RGB+ tipis atas & bawah (fallback non-Chromium) */
+.ind::before{content:"";position:absolute;z-index:2;inset:0;border-radius:inherit;pointer-events:none;opacity:0;transition:opacity .3s var(--bar-ease);
   background:linear-gradient(180deg,rgba(255,95,115,.34),rgba(255,195,95,.26) 1.2px,rgba(115,235,170,.22) 2.4px,rgba(95,210,245,.22) 3.4px,rgba(195,115,255,.26) 4.4px,transparent 5.5px,transparent calc(100% - 5.5px),rgba(195,115,255,.26) calc(100% - 4.4px),rgba(95,210,245,.22) calc(100% - 3.4px),rgba(115,235,170,.22) calc(100% - 2.4px),rgba(255,195,95,.26) calc(100% - 1.2px),rgba(255,95,115,.34));
   -webkit-mask:linear-gradient(90deg,transparent 6%,#000 30%,#000 70%,transparent 94%);mask:linear-gradient(90deg,transparent 6%,#000 30%,#000 70%,transparent 94%)}
-/* Chromium: bulan sabit RGB ala iOS 26 digambar di script.js, hanya di bagian gelembung yang keluar dari bar */
+/* Chromium: bulan sabit RGB digambar di script.js, hanya di bagian gelembung yang keluar dari bar */
 .lens .ind::before{background:var(--rim,none) center/100% 100% no-repeat;-webkit-mask:none;mask:none}
 .tabs.press .ind::before{opacity:1}
-.ind .row{position:absolute;top:calc(-2px + var(--gy));bottom:calc(-2px + var(--gy));left:calc(-2px + var(--g));width:var(--tw);display:flex;padding:2px;translate:calc(var(--x,0px)*-1) 0;will-change:translate,scale;transform-origin:var(--cx,50%) 50%;transition:translate .5s var(--spring),scale .5s var(--spring),left .5s var(--spring),top .5s var(--spring),bottom .5s var(--spring),transform-origin .5s var(--spring)}
+.ind .row{position:absolute;top:calc(var(--gy) - var(--p));bottom:calc(var(--gy) - var(--p));left:calc(var(--g) - var(--p));width:var(--tw);display:flex;padding:var(--p);translate:calc(var(--x,0px)*-1) 0;will-change:translate,scale;transform-origin:var(--cx,50%) 50%;transition:translate .5s var(--bar-spring),scale .4s var(--bar-spring),left .4s var(--bar-spring),top .4s var(--bar-spring),bottom .4s var(--bar-spring),transform-origin .5s var(--bar-spring)}
 .tabs.press .ind .row{scale:1.18}
-.ind .tab{color:#FFFFFF;transition:color .25s}
-.tabs.press .ind .tab{color:rgba(255,255,255,.88)}
-.tabs.drag .ind{transition:translate 0s,width .2s,left .35s var(--spring),top .35s var(--spring),bottom .35s var(--spring),background .3s,box-shadow .3s}
-.tabs.drag .row{transition:translate 0s,scale .5s var(--spring),left .35s var(--spring),top .35s var(--spring),bottom .35s var(--spring),transform-origin 0s}
+.ind .tab{color:#fff;transition:color .25s var(--bar-ease)}
+.tabs.press .ind .tab{color:rgba(255,255,255,.9)}
+/* Saat digeser posisi dihaluskan oleh script.js tiap frame, jadi transisi CSS posisi dimatikan */
+.tabs.drag .ind{transition:translate 0s,width .25s var(--bar-ease),left .4s var(--bar-spring),top .4s var(--bar-spring),bottom .4s var(--bar-spring),background .3s,box-shadow .3s}
+.tabs.drag .row{transition:translate 0s,scale .4s var(--bar-spring),left .4s var(--bar-spring),top .4s var(--bar-spring),bottom .4s var(--bar-spring),transform-origin 0s}
 .tab.under{opacity:0}
 .bgl{position:absolute;inset:0;z-index:-1;border-radius:inherit;pointer-events:none;-webkit-backdrop-filter:blur(14px) saturate(180%) brightness(1.08);backdrop-filter:blur(14px) saturate(180%) brightness(1.08)}
 .tabs.glass{-webkit-backdrop-filter:none;backdrop-filter:none}
-
-.tabs.dk .tab{color:rgba(255,255,255,.78)}
-.tabs.dk{background:rgba(8,18,28,.55)}
-.tabs.dk .ind{background:rgba(255,255,255,.2)}
-.tabs.dk .ind .tab{color:#8BE4F5}
-.tabs.dk.press .ind{background:rgba(255,255,255,.07)}
-.tabs.dk.press .ind .tab{color:rgba(255,255,255,.7)}
 
 /* --------------------------------------------------------------------------
    Responsive
